@@ -61,7 +61,7 @@ endif()
 add_subdirectory(JUCE)
 add_subdirectory(nanovg)
 
-if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.21")
+if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.21" AND NOT ANDROID)
   set(MESSAGE_QUIET ON)
   add_subdirectory(clap-juce-extensions EXCLUDE_FROM_ALL)
   unset(MESSAGE_QUIET)
@@ -336,6 +336,62 @@ lipo -create libluajit-x86_64.a libluajit-arm64.a -output libluajit.a")
     else()
         set(LUAJIT_LIBS ${CMAKE_CURRENT_SOURCE_DIR}/pd-lua/luas/luajit/src/libluajit.a)
     endif()
+elseif(ANDROID)
+    find_program(_android_host_cc NAMES gcc cc clang REQUIRED)
+    if(CMAKE_HOST_WIN32)
+        find_program(_git_exe NAMES git REQUIRED)
+        get_filename_component(_git_dir "${_git_exe}" DIRECTORY)
+        find_program(_android_bash NAMES bash.exe HINTS "${_git_dir}/../usr/bin" "${_git_dir}/../../usr/bin" NO_DEFAULT_PATH REQUIRED)
+    else()
+        find_program(_android_bash NAMES bash sh REQUIRED)
+    endif()
+
+    string(REGEX MATCH "[0-9]+$" _android_api "${ANDROID_PLATFORM}")
+    if(NOT _android_api)
+        set(_android_api "29")
+    endif()
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        set(_luajit_triple "aarch64-linux-android${_android_api}")
+    elseif(ANDROID_ABI STREQUAL "x86_64")
+        set(_luajit_triple "x86_64-linux-android${_android_api}")
+    elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+        set(_luajit_triple "armv7a-linux-androideabi${_android_api}")
+    else()
+        message(FATAL_ERROR "Unsupported ANDROID_ABI for LuaJIT: ${ANDROID_ABI}")
+    endif()
+
+    get_filename_component(_ndk_bin "${CMAKE_C_COMPILER}" DIRECTORY)
+    get_filename_component(_ndk_sysroot "${_ndk_bin}/../sysroot" ABSOLUTE)
+    find_program(_ndk_ar NAMES llvm-ar PATHS "${_ndk_bin}" NO_DEFAULT_PATH REQUIRED)
+
+    set(LUAJIT_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/luajit")
+    set(LUAJIT_COPY_COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/pd-lua/luas/luajit ${LUAJIT_SOURCE_DIR})
+    set(LUAJIT_ANDROID_SCRIPT
+        [=[
+        set -eu
+        MK_SHELL="/bin/sh"
+        if [ -n "${BASH:-}" ]; then
+            _dir="${BASH%/*}"
+            for _bin in "${_dir}" "${_dir}/../usr/bin"; do
+                if [ -x "${_bin}/sh.exe" ]; then PATH="${_bin}:${PATH}"; MK_SHELL="${_bin}/sh.exe"; break; fi
+            done
+            export PATH
+        fi
+        cd "@LUAJIT_SRC@"
+        rm -f host/*.o host/minilua host/minilua.exe host/buildvm host/buildvm.exe *.o libluajit.a 2>/dev/null || true
+        "@MAKE@" HOST_CC="@HOST_CC@" CC="@CLANG@ --target=@TRIPLE@ --sysroot=@SYSROOT@ -fPIC" \
+            TARGET_SYS=Linux CROSS= TARGET_AR="@AR@ rcus" SHELL="${MK_SHELL}" libluajit.a
+        ]=])
+    string(REPLACE "@LUAJIT_SRC@" "${LUAJIT_SOURCE_DIR}/src" LUAJIT_ANDROID_SCRIPT "${LUAJIT_ANDROID_SCRIPT}")
+    string(REPLACE "@MAKE@"       "${MAKE_EXECUTABLE}"       LUAJIT_ANDROID_SCRIPT "${LUAJIT_ANDROID_SCRIPT}")
+    string(REPLACE "@HOST_CC@"    "${_android_host_cc}"      LUAJIT_ANDROID_SCRIPT "${LUAJIT_ANDROID_SCRIPT}")
+    string(REPLACE "@CLANG@"      "${CMAKE_C_COMPILER}"      LUAJIT_ANDROID_SCRIPT "${LUAJIT_ANDROID_SCRIPT}")
+    string(REPLACE "@TRIPLE@"     "${_luajit_triple}"        LUAJIT_ANDROID_SCRIPT "${LUAJIT_ANDROID_SCRIPT}")
+    string(REPLACE "@SYSROOT@"    "${_ndk_sysroot}"          LUAJIT_ANDROID_SCRIPT "${LUAJIT_ANDROID_SCRIPT}")
+    string(REPLACE "@AR@"         "${_ndk_ar}"               LUAJIT_ANDROID_SCRIPT "${LUAJIT_ANDROID_SCRIPT}")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/luajit_android_build.sh" "${LUAJIT_ANDROID_SCRIPT}")
+    set(LUAJIT_BUILD_COMMAND "${_android_bash}" "${CMAKE_CURRENT_BINARY_DIR}/luajit_android_build.sh")
+    set(LUAJIT_LIBS "${LUAJIT_SOURCE_DIR}/src/libluajit.a")
 else()
     set(LUAJIT_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/pd-lua/luas/luajit/)
     set(LUAJIT_BUILD_COMMAND ${MAKE_EXECUTABLE} -C src CFLAGS=-fPIC BUILDMODE=static)
@@ -396,7 +452,7 @@ if(WIN32)
         list(APPEND LIBPD_COMPILE_DEFINITIONS HAVE_STRUCT_TIMESPEC=1 _CRT_SECURE_NO_WARNINGS=1 HAVE_ALLOCA=1 DONT_USE_ALLOCA=0)
     endif()
 elseif(UNIX)
-    if(LINUX OR APPLE)
+    if(LINUX OR APPLE OR ANDROID)
         list(APPEND LIBPD_COMPILE_DEFINITIONS HAVE_LIBDL=1 HAVE_UNISTD_H=1 HAVE_ALLOCA_H=1 HAVE_ALLOCA=1 DONT_USE_ALLOCA=0)
     else() # BSD
         list(APPEND LIBPD_COMPILE_DEFINITIONS HAVE_LIBDL=1 HAVE_UNISTD_H=1 HAVE_ALLOCA=1 DONT_USE_ALLOCA=0 HAVE_ENDIAN_H=0)
@@ -625,7 +681,7 @@ if(ENABLE_GEM)
 endif()
 endif()
 
-if("${CMAKE_SYSTEM}" MATCHES "Linux")
+if("${CMAKE_SYSTEM}" MATCHES "Linux" OR ANDROID)
     add_library(pd INTERFACE)
     add_library(pd-multi INTERFACE)
     find_library(MATH_LIB m)
