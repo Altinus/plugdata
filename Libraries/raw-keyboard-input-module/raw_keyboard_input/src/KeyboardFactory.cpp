@@ -7,7 +7,7 @@
 #endif
 #elif defined (_WIN32)
 #include "WindowsKeyboard.h"
-#elif defined (__linux__)
+#elif defined (__linux__) && !defined(__ANDROID__)
 #include "LinuxKeyboard.h"
 #endif
 
@@ -22,7 +22,7 @@ Keyboard* KeyboardFactory::instance(juce::Component* parent)
 #endif
 #elif defined (_WIN32)
   return new WindowsKeyboard(parent);
-#elif defined (__linux__)
+#elif defined (__linux__) && !defined(__ANDROID__)
   return new LinuxKeyboard(parent);
 #else
   return new Keyboard(parent);
