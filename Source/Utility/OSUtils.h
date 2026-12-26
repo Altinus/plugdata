@@ -35,7 +35,7 @@ struct OSUtils {
     static bool createHardLink(std::string from, std::string to);
     static bool runAsAdmin(std::string file, std::string lpParameters, juce::ComponentPeer* peer);
     static void useWindowsNativeDecorations(juce::ComponentPeer* peer, bool rounded);
-#elif defined(__unix__) && !defined(__APPLE__)
+#elif JUCE_LINUX || JUCE_BSD
     static bool isWaylandWindow(juce::ComponentPeer* peer);
     static void maximiseLinuxWindow(juce::ComponentPeer* peer, bool shouldBeMaximised);
     static bool isLinuxWindowMaximised(juce::ComponentPeer* peer);

@@ -8,7 +8,7 @@ For more information visit www.rabiensoftware.com
 #pragma once
 #include "Containers.h"
 
-#if JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD || JUCE_IOS
+#if JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD || JUCE_IOS || JUCE_ANDROID
 
 /**
 

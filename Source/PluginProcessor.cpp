@@ -7,6 +7,10 @@
 #include <memory>
 #include <fstream>
 
+#if JUCE_ANDROID
+#    include <unistd.h>
+#endif
+
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
@@ -375,6 +379,12 @@ void PluginProcessor::createLink(File const& linkPath, File const& targetPath, S
 
         if (OSUtils::createJunction(linkPath.getFullPathName().replaceCharacters("/", "\\").toStdString(), targetPath.getFullPathName().toStdString()))
             return;
+#elif JUCE_ANDROID
+        // JUCE::File::createSymbolicLink() asserts on Android; call POSIX symlink() directly.
+        tempLink.deleteFile();
+        if (symlink(targetPath.getFullPathName().toRawUTF8(), tempLink.getFullPathName().toRawUTF8()) == 0
+            && std::rename(tempLink.getFullPathName().toRawUTF8(), linkPath.getFullPathName().toRawUTF8()) == 0)
+            return;
 #else
         // Replace the link in one step, so running instances never see it missing
         tempLink.deleteFile();
@@ -729,7 +739,7 @@ void PluginProcessor::prepareToPlay(double const sampleRate, int const samplesPe
 
     // If the block size is a multiple of 64 and we are not a plugin, we can optimise the process loop
     // Audio plugins can choose to send in a smaller block size when automation is happening, and iOS doesn't always deliver the size it announced
-#if JUCE_IOS
+#if JUCE_IOS || JUCE_ANDROID
     variableBlockSize = true;
 #else
     variableBlockSize = !ProjectInfo::isStandalone || samplesPerBlock < pdBlockSize || samplesPerBlock % pdBlockSize != 0;

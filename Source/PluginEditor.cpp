@@ -321,7 +321,7 @@ PluginEditor::PluginEditor(PluginProcessor& p)
 
     ObjectThemeManager::get()->updateTheme(pd, colours);
 
-    addChildComponent(nvgSurface);
+    addAndMakeVisible(nvgSurface);
     nvgSurface.toBehind(&tabComponent);
 
     editorIndex = ProjectInfo::isStandalone ? numEditors++ : 0;
@@ -912,7 +912,7 @@ void PluginEditor::mouseDown(MouseEvent const& e)
 #endif
     }
 
-#if !JUCE_MAC && !JUCE_IOS
+#if !JUCE_MAC && !JUCE_IOS && !JUCE_ANDROID
     if (e.getPosition().getY() < toolbarHeight) {
         if (auto* window = findParentComponentOfClass<PlugDataWindow>()) {
             if (!window->useNativeTitlebar())
@@ -926,7 +926,7 @@ void PluginEditor::mouseDrag(MouseEvent const& e)
 {
     if (!ProjectInfo::isStandalone)
         return;
-#if !JUCE_MAC && !JUCE_IOS
+#if !JUCE_MAC && !JUCE_IOS && !JUCE_ANDROID
     if (!isMaximised) {
         if (auto* window = findParentComponentOfClass<PlugDataWindow>()) {
             if (!window->useNativeTitlebar())

@@ -144,9 +144,13 @@ public:
         pd->lastUIHeight = bounds.getHeight();
 
         auto* mainWindow = new PlugDataWindow(pluginHolder->processor->createEditorAndMakeActive());
-        mainWindow->setBoundsConstrained(bounds);
-
+#if JUCE_ANDROID
         mainWindow->setVisible(true);
+        Desktop::getInstance().setKioskModeComponent(mainWindow, false);
+#else
+        mainWindow->setBoundsConstrained(bounds);
+        mainWindow->setVisible(true);
+#endif
         parseSystemArguments(arguments);
 
         // Timers started inside initialise() fire early, so start the delay once the message loop runs
@@ -162,10 +166,44 @@ public:
 
     void shutdown() override
     {
+#if JUCE_ANDROID
+        Desktop::getInstance().setKioskModeComponent(nullptr, false);
+#endif
         if (pluginHolder)
             pluginHolder->stopPlaying();
         pluginHolder = nullptr;
     }
+
+#if JUCE_ANDROID
+    bool backButtonPressed() override
+    {
+        if (auto* window = getFrontWindow(); window && window->mainComponent) {
+            if (auto* editor = dynamic_cast<PluginEditor*>(window->mainComponent->getEditor())) {
+                if (editor->openedDialog) {
+                    editor->openedDialog->closeDialog();
+                    return true;
+                }
+                if (auto* cnv = editor->getCurrentCanvas()) {
+                    editor->getTabComponent().askToCloseTab(cnv);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    void suspended() override
+    {
+        if (pluginHolder != nullptr)
+            pluginHolder->deviceManager.closeAudioDevice();
+    }
+
+    void resumed() override
+    {
+        if (pluginHolder != nullptr)
+            pluginHolder->deviceManager.restartLastAudioDevice();
+    }
+#endif
 
     int parseSystemArguments(String const& arguments) const
     {

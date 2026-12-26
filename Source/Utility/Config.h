@@ -50,6 +50,8 @@ struct ProjectInfo {
         return File::getSpecialLocation(File::SpecialLocationType::commonDocumentsDirectory).getChildFile("plugdata");
 #elif JUCE_IOS
         return File::getContainerForSecurityApplicationGroupIdentifier("group.com.plugdata.plugdata");
+#elif JUCE_ANDROID
+        return File::getSpecialLocation(File::SpecialLocationType::userApplicationDataDirectory).getChildFile("plugdata");
 #else
         return File::getSpecialLocation(File::SpecialLocationType::userDocumentsDirectory).getChildFile("plugdata");
 #endif

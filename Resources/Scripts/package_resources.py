@@ -332,6 +332,35 @@ inline juce::File getResourceFile() {{
         return appBundleFile.createInputStream() != nullptr ? appBundleFile : sharedFile;
     }}();
     return resourceFile;
+#elif JUCE_ANDROID
+    static juce::File const resourceFile = [] {{
+        auto const destFile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("plugdata-resources.bin");
+        auto const apkFile = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+        juce::ZipFile zip(apkFile);
+        if (auto const* entry = zip.getEntry("assets/plugdata-resources.bin")) {{
+            bool const needsExtract = !destFile.existsAsFile()
+                || destFile.getSize() != entry->uncompressedSize
+                || destFile.getLastModificationTime() < apkFile.getLastModificationTime();
+            if (needsExtract) {{
+                if (auto stream = std::unique_ptr<juce::InputStream>(zip.createStreamForEntry(*entry))) {{
+                    destFile.getParentDirectory().createDirectory();
+                    auto const tempFile = destFile.getSiblingFile("plugdata-resources.bin.tmp");
+                    tempFile.deleteFile();
+                    {{
+                        juce::FileOutputStream out(tempFile);
+                        if (out.openedOk()) {{
+                            out.writeFromInputStream(*stream, -1);
+                            out.flush();
+                        }}
+                    }}
+                    if (tempFile.getSize() == entry->uncompressedSize)
+                        tempFile.moveFileTo(destFile);
+                }}
+            }}
+        }}
+        return destFile;
+    }}();
+    return resourceFile;
 #else
 #if JUCE_MAC
     // Inside a .lproj folder, because codesign seals files in there as optional (see package-macOS.sh)

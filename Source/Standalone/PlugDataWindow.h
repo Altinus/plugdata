@@ -376,7 +376,7 @@ public:
         , editor(pluginEditor)
     {
         setTitleBarHeight(0);
-#if JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD
+#if JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD || JUCE_ANDROID
         setTitleBarButtonsRequired(0, false);
 #endif
         pluginHolder = ProjectInfo::getStandalonePluginHolder();
@@ -413,7 +413,7 @@ public:
     void updateWindowStyle()
     {
         auto nativeWindow = SettingsFile::getInstance()->getProperty<bool>("native_window");
-#if JUCE_IOS
+#if JUCE_IOS || JUCE_ANDROID
         nativeWindow = true;
 #endif
         if (!mainComponent)
@@ -441,7 +441,9 @@ public:
             setOpaque(true);
             setConstrainer(nullptr);
             setResizable(true, false);
+#if !JUCE_IOS && !JUCE_ANDROID
             setResizeLimits(850, 650, 99000, 99000);
+#endif
             pdEditor->setUseBorderResizer(false);
         }
 
@@ -479,11 +481,11 @@ public:
         auto flags = ComponentPeer::windowHasMinimiseButton | ComponentPeer::windowHasMaximiseButton | ComponentPeer::windowHasCloseButton | ComponentPeer::windowAppearsOnTaskbar | ComponentPeer::windowIsResizable;
 #if JUCE_MAC
         flags |= ComponentPeer::windowSkipsCoreGraphicsRendering;
-#else
+#elif !JUCE_ANDROID
         flags |= ComponentPeer::windowIsSemiTransparent;
 #endif
 
-#if !JUCE_IOS
+#if !JUCE_IOS && !JUCE_ANDROID
         if (SettingsFile::getInstance()->getProperty<bool>("native_window")) {
             flags |= ComponentPeer::windowHasTitleBar;
             flags |= ComponentPeer::windowHasDropShadow;
@@ -684,7 +686,7 @@ public:
         }
 #endif
 
-#if !JUCE_IOS
+#if !JUCE_IOS && !JUCE_ANDROID
         getLookAndFeel().positionDocumentWindowButtons(*this, titleBarArea.getX(), titleBarArea.getY(), titleBarArea.getWidth(), titleBarArea.getHeight(), getMinimiseButton(), getMaximiseButton(), getCloseButton(), false);
 #endif
 
@@ -880,10 +882,12 @@ private:
     private:
         Rectangle<int> getSizeToContainEditor() const
         {
-#if JUCE_IOS
+#if JUCE_IOS || JUCE_ANDROID
             if (editor != nullptr) {
                 auto totalArea = Desktop::getInstance().getDisplays().getPrimaryDisplay()->logicalBounds.getSmallestIntegerContainer();
+#if JUCE_IOS
                 totalArea = OSUtils::getSafeAreaInsets().addedTo(totalArea);
+#endif
                 return totalArea;
             }
 #endif

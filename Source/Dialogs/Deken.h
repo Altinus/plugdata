@@ -404,7 +404,7 @@ public:
 
     static inline auto const floatsize = String(PD_FLOATSIZE);
     static inline String const os =
-#if JUCE_LINUX
+#if JUCE_LINUX || JUCE_ANDROID
         "Linux"
 #elif JUCE_MAC || JUCE_IOS
         "Darwin"
