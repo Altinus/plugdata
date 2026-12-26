@@ -63,7 +63,19 @@ else()
 option(NANOVG_METAL_IMPLEMENTATION "" OFF)
 endif()
 
-option(NANOVG_GLES_IMPLEMENTATION "" OFF)
+if(ANDROID)
+    option(NANOVG_GLES_IMPLEMENTATION "" ON)
+else()
+    option(NANOVG_GLES_IMPLEMENTATION "" OFF)
+endif()
+
+if(NANOVG_METAL_IMPLEMENTATION)
+    add_compile_definitions(NANOVG_METAL_IMPLEMENTATION=1)
+elseif(NANOVG_GLES_IMPLEMENTATION)
+    add_compile_definitions(NANOVG_GLES3_IMPLEMENTATION=1 NEEDS_OPENGL_ES=1)
+else()
+    add_compile_definitions(NANOVG_GL3_IMPLEMENTATION=1)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_C_STANDARD 11)
@@ -74,7 +86,9 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
-set(JUCE_ENABLE_MODULE_SOURCE_GROUPS ON CACHE BOOL "" FORCE)
+if(NOT ANDROID)
+    set(JUCE_ENABLE_MODULE_SOURCE_GROUPS ON CACHE BOOL "" FORCE)
+endif()
 
 function(message)
     if (NOT MESSAGE_QUIET)
@@ -350,13 +364,18 @@ set(JUCE_COMPILE_DEFINITIONS
     JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
     JUCE_USE_COREIMAGE_LOADER=0
     JUCE_SILENCE_XCODE_15_LINKER_WARNING=1
-    JUCE_USE_XRENDER=1
     JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_COREGRAPHICS_RENDER_WITH_MULTIPLE_PAINT_CALLS=0
     JUCE_USE_DIRECTWRITE=0
-    JUCE_JACK=1
-    JUCE_JACK_CLIENT_NAME="plugdata"
 )
+
+if(NOT ANDROID)
+    list(APPEND JUCE_COMPILE_DEFINITIONS
+        JUCE_USE_XRENDER=1
+        JUCE_JACK=1
+        JUCE_JACK_CLIENT_NAME="plugdata"
+    )
+endif()
 
 # Testing will run every help patch, which leads to some asserts due to standard Pd or ELSE patches outputting non-UTF8 text, invalid MIDI sequences, etc.
 # So for a better testing experience, we just disable assertions
@@ -425,12 +444,8 @@ target_link_libraries(juce
         )
 endif()
 
-if(NANOVG_METAL_IMPLEMENTATION)
-add_compile_definitions(NANOVG_METAL_IMPLEMENTATION=1)
-elseif(NANOVG_GLES_IMPLEMENTATION)
-add_compile_definitions(NANOVG_GLES3_IMPLEMENTATION=1 NEEDS_OPENGL_ES=1)
-else()
-add_compile_definitions(NANOVG_GL3_IMPLEMENTATION=1)
+if(ANDROID)
+    target_compile_definitions(juce PUBLIC JUCE_ANDROID_GL_ES_VERSION_3_0=1)
 endif()
 
 target_include_directories(juce PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Libraries)
@@ -443,7 +458,7 @@ set(libs
   luajit
 )
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     list(APPEND libs curl X11)
 endif()
 
@@ -454,7 +469,9 @@ link_directories(/usr/local/lib)
 add_compile_definitions(BSD=1)
 endif()
 
-list(APPEND PLUGDATA_COMPILE_DEFINITIONS JUCE_MODAL_LOOPS_PERMITTED=1)
+if(NOT ANDROID)
+    list(APPEND PLUGDATA_COMPILE_DEFINITIONS JUCE_MODAL_LOOPS_PERMITTED=1)
+endif()
 
 list(APPEND PLUGDATA_INCLUDE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Libraries/pd-lua/luas/luajit/src")
 list(APPEND PLUGDATA_INCLUDE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Libraries/pd-else/Source/Audio/sfont~/")
@@ -488,6 +505,8 @@ foreach(core_SOURCE ${plugdata_sources})
 
 		source_group("${core_SOURCE_group}" FILES "${core_SOURCE}")
 endforeach()
+
+if(NOT ANDROID)
 
 if(NOT "${CMAKE_SYSTEM_NAME}" MATCHES "iOS")
 set(INSTRUMENT_NAME "plugdata")
@@ -1054,4 +1073,16 @@ endif()
       install(FILES ${CMAKE_SOURCE_DIR}/Resources/Installer/plugdata.desktop DESTINATION share/applications)
       install(PROGRAMS ${PLUGDATA_PLUGINS_LOCATION}/Standalone/plugdata DESTINATION bin)
     endif()
+endif()
+
+else()
+    target_include_directories(plugdata_core PUBLIC
+        ${CMAKE_CURRENT_BINARY_DIR}/BinaryData
+        ${CMAKE_CURRENT_SOURCE_DIR}/Libraries/nanovg/src
+    )
+    target_sources(plugdata_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source/Utility/Config.cpp)
+    target_compile_definitions(plugdata_core PUBLIC
+        PLUGDATA_STANDALONE=1
+        JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1
+    )
 endif()

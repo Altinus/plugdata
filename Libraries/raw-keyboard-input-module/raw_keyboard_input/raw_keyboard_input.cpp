@@ -3,6 +3,6 @@
 
 #if defined (_WIN32)
 #include "src/WindowsKeyboard.cpp"
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
 #include "src/LinuxKeyboard.cpp"
 #endif
