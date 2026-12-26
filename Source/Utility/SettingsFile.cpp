@@ -325,7 +325,16 @@ SettingsFile* SettingsFile::initialise()
     } else {
         Desktop::getInstance().setGlobalScaleFactor(1.0f);
     }
-
+#elif JUCE_ANDROID
+    auto scale = getProperty<float>("global_scale");
+    if (auto const* display = Desktop::getInstance().getDisplays().getPrimaryDisplay()) {
+        // Compact phone screens (~390-440dp tall) clip touch menus at 1.0x; default to 75%.
+        if (std::abs(scale - 1.0f) < 0.001f && jmin(display->logicalBounds.getWidth(), display->logicalBounds.getHeight()) < 500) {
+            scale = 0.75f;
+            setProperty("global_scale", scale);
+        }
+    }
+    Desktop::getInstance().setGlobalScaleFactor(scale);
 #else
     Desktop::getInstance().setGlobalScaleFactor(getProperty<float>("global_scale"));
 #endif
@@ -382,7 +391,7 @@ DynamicObject::Ptr SettingsFile::getCurrentTheme() const
 
 bool SettingsFile::isUsingTouchMode() const
 {
-#if JUCE_IOS
+#if JUCE_IOS || JUCE_ANDROID
     return true;
 #else
     return getValue<bool>(settings.at("touch_mode"));
@@ -490,6 +499,10 @@ void SettingsFile::addToRecentlyOpened(URL const& url)
 
 bool SettingsFile::wantsNativeDialog() const
 {
+#if JUCE_ANDROID
+    return false;
+#endif
+
     if (ProjectInfo::isStandalone) {
         return true;
     }

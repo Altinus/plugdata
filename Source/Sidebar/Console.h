@@ -583,6 +583,9 @@ public:
 
         void run() override
         {
+#if JUCE_ANDROID
+            return;
+#endif
             auto const latestReleaseVersion = normaliseVersionTag(getLatestReleaseTag());
             if (threadShouldExit() || latestReleaseVersion.isEmpty()
                 || compareVersions(latestReleaseVersion, normaliseVersionTag(PLUGDATA_VERSION)) <= 0)

@@ -279,7 +279,7 @@ public:
 };
 
 // Dummy implementation for OS where we don't support this yet
-#elif JUCE_BSD
+#elif JUCE_BSD || JUCE_ANDROID
 class FileSystemWatcher::Impl {
 public:
     Impl(FileSystemWatcher& o, File f)
@@ -297,7 +297,7 @@ public:
 };
 #endif
 
-#if defined JUCE_WINDOWS || defined JUCE_LINUX || defined JUCE_BSD
+#if defined JUCE_WINDOWS || defined JUCE_LINUX || defined JUCE_BSD || defined JUCE_ANDROID
 FileSystemWatcher::FileSystemWatcher()
 {
 }

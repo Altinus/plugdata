@@ -1,0 +1,78 @@
+diff --git a/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.cpp b/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.cpp
+index f20f84e91a..82799d0ec6 100644
+--- a/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.cpp
++++ b/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.cpp
+@@ -391,11 +391,11 @@ AAudioLoader::signature_I_PSCPM AAudioLoader::load_I_PSCPM(const char *functionN
+ }
+ 
+ // Ensure that all AAudio primitive data types are int32_t
+-#define ASSERT_INT32(type) static_assert(std::is_same<int32_t, type>::value, \
++#define ASSERT_INT32(type) static_assert(sizeof(type) == sizeof(int32_t), \
+ #type" must be int32_t")
+ 
+ // Ensure that all AAudio primitive data types are uint32_t
+-#define ASSERT_UINT32(type) static_assert(std::is_same<uint32_t, type>::value, \
++#define ASSERT_UINT32(type) static_assert(sizeof(type) == sizeof(uint32_t), \
+ #type" must be uint32_t")
+ 
+ #define ERRMSG "Oboe constants must match AAudio constants."
+diff --git a/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.h b/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.h
+index 2c4a7913dc..45f223d58b 100644
+--- a/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.h
++++ b/modules/juce_audio_devices/native/oboe/src/aaudio/AAudioLoader.h
+@@ -113,7 +113,7 @@ typedef int32_t aaudio_policy_t;
+ #endif
+ 
+ // TODO: find the first NDK version containing the following values
+-#if OBOE_USING_NDK && __NDK_MAJOR__ <= 30
++#if OBOE_USING_NDK && __NDK_MAJOR__ < 30
+ typedef enum AAudio_FallbackMode : int32_t {
+     AAUDIO_FALLBACK_MODE_DEFAULT = 0,
+     AAUDIO_FALLBACK_MODE_MUTE = 1,
+diff --git a/modules/juce_core/native/juce_Files_android.cpp b/modules/juce_core/native/juce_Files_android.cpp
+index 559d823051..42b9d7564c 100644
+--- a/modules/juce_core/native/juce_Files_android.cpp
++++ b/modules/juce_core/native/juce_Files_android.cpp
+@@ -157,6 +157,9 @@ static File juceFile (LocalRef<jobject> obj)
+ static File getWellKnownFolder (const char* folderId)
+ {
+     auto* env = getEnv();
++    if (env == nullptr || getAppContext().get() == nullptr)
++        return {};
++
+     auto fieldId = env->GetStaticFieldID (AndroidEnvironment, folderId, "Ljava/lang/String;");
+ 
+     if (fieldId == nullptr)
+@@ -809,6 +812,19 @@ static File getDocumentsDirectory()
+ static File getAppDataDir (bool dataDir)
+ {
+     auto* env = getEnv();
++    if (env == nullptr || getAppContext().get() == nullptr)
++    {
++        if (dataDir)
++            if (auto* f = std::fopen ("/proc/self/cmdline", "r"))
++            {
++                char pkg[256] = {};
++                const auto n = std::fread (pkg, 1, sizeof (pkg) - 1, f);
++                std::fclose (f);
++                if (n > 0)
++                    return File ("/data/user/" + String ((int) (getuid() / 100000)) + "/" + String::fromUTF8 (pkg));
++            }
++        return {};
++    }
+ 
+     LocalRef<jobject> applicationInfo (env->CallObjectMethod (getAppContext().get(), AndroidContext.getApplicationInfo));
+     LocalRef<jobject> jString (env->GetObjectField (applicationInfo.get(), dataDir ? AndroidApplicationInfo.dataDir : AndroidApplicationInfo.publicSourceDir));
+diff --git a/modules/juce_core/native/juce_SharedCode_posix.h b/modules/juce_core/native/juce_SharedCode_posix.h
+index ffabdfe657..f0f1df34d6 100644
+--- a/modules/juce_core/native/juce_SharedCode_posix.h
++++ b/modules/juce_core/native/juce_SharedCode_posix.h
+@@ -32,7 +32,7 @@
+   ==============================================================================
+ */
+ 
+-#if JUCE_LINUX
++#if JUCE_LINUX || JUCE_ANDROID
+  #include <pty.h>
+ #else // macOS, iOS, BSD
+  #include <util.h>

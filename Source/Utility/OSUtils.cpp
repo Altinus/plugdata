@@ -4,7 +4,9 @@
  // WARRANTIES, see the file, "LICENSE.txt," in this distribution.
  */
 
-#define JUCE_GUI_BASICS_INCLUDE_XHEADERS 1
+#if !defined(__ANDROID__)
+#    define JUCE_GUI_BASICS_INCLUDE_XHEADERS 1
+#endif
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -220,7 +222,7 @@ OSUtils::KeyboardLayout OSUtils::getKeyboardLayout()
 #endif // Windows
 
 // Selects Linux and BSD
-#if defined(__unix__) && !defined(__APPLE__)
+#if JUCE_LINUX || JUCE_BSD
 
 bool OSUtils::isWaylandWindow(juce::ComponentPeer* peer)
 {
@@ -401,6 +403,13 @@ OSUtils::KeyboardLayout OSUtils::getKeyboardLayout()
     return result;
 }
 #endif // Linux/BSD
+
+#if JUCE_ANDROID
+OSUtils::KeyboardLayout OSUtils::getKeyboardLayout()
+{
+    return OSUtils::QWERTY;
+}
+#endif
 
 bool OSUtils::isDirectoryFast(juce::String const& path)
 {
