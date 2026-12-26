@@ -443,12 +443,19 @@ float NVGSurface::calculateRenderScale() const
     if (scale > 0.0f)
         return scale;
 
-    return Desktop::getInstance().getGlobalScaleFactor();
+    return 1.0f;
 }
 
 void NVGSurface::updateRenderScale()
 {
-#if NANOVG_METAL_IMPLEMENTATION
+#if JUCE_ANDROID
+    if (auto const* primaryDisplay = Desktop::getInstance().getDisplays().getPrimaryDisplay()) {
+        if (primaryDisplay->scale > 0.0) {
+            cachedRenderScale.store(static_cast<float>(primaryDisplay->scale), std::memory_order_relaxed);
+            return;
+        }
+    }
+#elif NANOVG_METAL_IMPLEMENTATION
     if (metalView) {
         auto const scale = OSUtils::MTLGetPixelScale(metalView);
         if (scale > 0.0f)
@@ -498,17 +505,13 @@ void NVGSurface::updateBounds(Rectangle<int>)
 void NVGSurface::resized()
 {
     snapshotEditorSize();
-
-    invalidateAll();
-
-#if NANOVG_METAL_IMPLEMENTATION
     updateRenderScale();
-#endif
+    invalidateAll();
 }
 
 void NVGSurface::invalidateAll()
 {
-    invalidateArea(getLocalBounds());
+    invalidateArea(editor && !editor->getLocalBounds().isEmpty() ? editor->getLocalBounds() : getLocalBounds());
 }
 
 void NVGSurface::invalidateArea(Rectangle<int> const area)
@@ -663,9 +666,7 @@ void NVGSurface::recordFrame()
         return;
 #endif
 
-#if NANOVG_METAL_IMPLEMENTATION
     updateRenderScale();
-#endif
 
     lastRenderScale = calculateRenderScale();
     auto const desktopScale = Desktop::getInstance().getGlobalScaleFactor();
